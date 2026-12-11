@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse Month View – Test Prototype (DPM4000 Group 2)</title>
+<meta name="claude:search" content="A clickable phone prototype of a student learning app's Upcoming tab, redesigned so a monthly calendar shows completed, upcoming and overdue coursework across courses. It includes Week and List views, a one-tap course filter, and a built-in usability test mode that times five tasks, counts taps, records ease ratings and lets the facilitator copy results.">
+<style>
+/* VOICE: a shipped mobile app, calm and clinical; test tools stay quiet around it.
+   IDEA: the student app's Upcoming tab, rebuilt month-first.
+   PICTURE: the phone itself, full screen on a phone, framed on desktop with the facilitator panel beside it.
+   COLOUR and TYPE: white app, ink text, status green / blue / red only; system UI type like a native app.
+   LAYOUT: phone left, test panel right at 900px+; on a phone the task bar sits above the app. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9ecf1,#0f1218);--app:light-dark(#ffffff,#171b22);--ink:light-dark(#18202c,#e9edf3);--mut:light-dark(#5f6b7a,#9aa5b4);
+--line:light-dark(#e3e7ed,#2a303a);--soft:light-dark(#f3f5f8,#1f242d);--brand:light-dark(#1d5bbf,#7aa7f0);
+--done:light-dark(#1b7f47,#5fd08f);--doneS:light-dark(#e2f4e9,#173325);--up:light-dark(#1d5bbf,#7aa7f0);--upS:light-dark(#e6eefb,#1a2740);
+--late:light-dark(#c92f2f,#ff7b7b);--lateS:light-dark(#fce9e9,#3a1b1d);--hi:light-dark(#fff6d6,#3a3216)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{min-height:100dvh;display:flex;justify-content:center;align-items:flex-start;gap:28px;padding:24px 16px}
+.phone{width:390px;height:min(820px,calc(100dvh - 48px));background:var(--app);border-radius:32px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(10,20,40,.18);overflow:hidden;display:flex;flex-direction:column;position:relative}
+@media(max-width:899px){.stage{padding:0;gap:0}.phone{width:100%;height:100dvh;border-radius:0;border:0;box-shadow:none}.panel{display:none!important}}
+.tbar{display:none;background:var(--ink);color:var(--app);padding:8px 12px;gap:8px;align-items:center;font-size:13px}
+.tbar.on{display:flex}
+.tbar p{margin:0;flex:1;line-height:1.3}.tbar b{font-weight:700}
+.tbar button{border:0;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:700;background:var(--app);color:var(--ink);min-height:36px;flex:none}
+.tbar button.ghost{background:transparent;color:var(--app);border:1px solid rgba(255,255,255,.4)}
+</style>
+<div class="stage">
+<div class="phone" id="phone">
+  <div class="tbar" id="tbar"><p id="tbarText"></p><button class="ghost" id="tbSkip">Skip</button><button id="tbDone">Done</button></div>
+
+<style>
+.hdr{padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+.hdr h1{font-size:24px;margin:0 0 10px;line-height:1.1}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:transparent;padding:8px 0;font-weight:600;color:var(--mut);border-radius:8px;min-height:36px}
+.seg button[aria-selected=true]{background:var(--app);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--app);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--mut);min-height:34px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--app);border-color:var(--ink)}
+main{flex:1;overflow-y:auto;padding:0 16px 84px;-webkit-overflow-scrolling:touch}
+.view{display:none}.view.on{display:block}
+</style>
+  <div class="hdr">
+    <h1 id="title">Upcoming</h1>
+    <div id="upCtl"><div class="seg" role="tablist" aria-label="Upcoming views">
+      <button role="tab" aria-selected="true" data-v="month" id="t-month">Month</button>
+      <button role="tab" aria-selected="false" data-v="week" id="t-week">Week</button>
+      <button role="tab" aria-selected="false" data-v="list" id="t-list">List</button>
+    </div>
+    <div class="chips" id="chips" aria-label="Filter by course"></div></div>
+  </div>
+
+  <main id="main">
+<style>
+.mh{display:flex;align-items:center;justify-content:space-between;margin:12px 0 8px}
+.mh h2{font-size:17px;margin:0}
+.nav{border:1px solid var(--line);background:var(--app);border-radius:10px;width:40px;height:40px;font-size:20px;line-height:1}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.pill{border:2px solid transparent;background:var(--soft);border-radius:12px;padding:7px 4px;text-align:center;font-size:12px;color:var(--mut);min-height:52px}
+.pill b{display:block;font-size:19px;line-height:1.2}
+.pill.done b{color:var(--done)}.pill.up b{color:var(--up)}.pill.late b{color:var(--late)}
+.pill[aria-pressed=true]{border-color:var(--ink);background:var(--app)}
+.dow,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dow div{font-size:11px;color:var(--mut);text-align:center;padding:2px 0 4px;font-weight:600}
+.cell{height:50px;border:0;background:transparent;border-radius:10px;display:flex;flex-direction:column;align-items:center;padding-top:3px;gap:3px}
+.cell .n{font-size:14px;width:26px;height:26px;line-height:26px;border-radius:50%;text-align:center}
+.cell.oth .n{color:light-dark(#b9c0ca,#4a5260)}
+.cell.today .n{background:var(--ink);color:var(--app);font-weight:700}
+.cell.sel{background:var(--upS)}
+.dots{display:flex;gap:3px;align-items:center;height:8px}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot.done{background:var(--done)}.dot.up{background:var(--up)}.dot.late{background:var(--late)}
+.more{font-size:10px;color:var(--mut);font-weight:700}
+.leg{display:flex;gap:14px;justify-content:center;font-size:12px;color:var(--mut);margin:8px 0 2px}
+.leg span{display:flex;align-items:center;gap:5px}
+h3.dl{font-size:13px;color:var(--mut);margin:16px 0 6px;font-weight:700}
+.item{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--app)}
+.item.late{border-left:4px solid var(--late)}.item.done{border-left:4px solid var(--done)}.item.up{border-left:4px solid var(--up)}
+.chk{width:30px;height:30px;border-radius:50%;border:2px solid light-dark(#b9c0ca,#4a5260);background:var(--app);flex:none;display:grid;place-items:center;padding:0;font-size:15px;color:#fff}
+.chk[aria-checked=true]{background:var(--done);border-color:var(--done)}
+.meta{flex:1;border:0;background:transparent;text-align:left;padding:0}
+.meta .t{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item.done .t{color:var(--mut);text-decoration:line-through}
+.meta .s{font-size:12px;color:var(--mut);margin-top:2px}
+.tag{font-size:10px;font-weight:800;padding:3px 6px;border-radius:6px;flex:none;letter-spacing:.02em}
+.tag.late{background:var(--lateS);color:var(--late)}.tag.done{background:var(--doneS);color:var(--done)}.tag.up{background:var(--upS);color:var(--up)}
+.empty{font-size:13px;color:var(--mut);padding:16px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.dens{display:flex;justify-content:flex-end;gap:4px;margin:-2px 0 8px}
+.dens button{border:1px solid var(--line);background:var(--app);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--mut);min-height:30px}
+.dens button[aria-pressed=true]{background:var(--ink);color:var(--app);border-color:var(--ink)}
+.grid.tl .cell{height:auto;min-height:66px;align-items:stretch;padding:2px 1px;border-radius:6px;border-top:1px solid var(--line)}
+.grid.tl .cell .n{align-self:center;width:22px;height:22px;line-height:22px;font-size:12px}
+.ev{display:block;font-size:10px;line-height:1.25;font-weight:700;border-radius:4px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.ev.done{background:var(--doneS);color:var(--done);text-decoration:line-through}.ev.up{background:var(--upS);color:var(--up)}.ev.late{background:var(--lateS);color:var(--late)}
+.ev.mine{background:light-dark(#efe7fb,#2c2140);color:light-dark(#6a3fb5,#c7a6ff)}
+.mini{font-size:10px;font-weight:700;color:var(--mut);margin-left:6px}
+.dhead{font-size:11px;color:var(--mut);margin:10px 2px 4px;font-weight:600}
+</style>
+    <section class="view on" id="v-month">
+      <div class="mh"><button class="nav" id="pm" aria-label="Previous month">‹</button><h2 id="mt"></h2><button class="nav" id="nm" aria-label="Next month">›</button></div>
+      <div class="dens" role="group" aria-label="Calendar density"><button id="dDots" aria-pressed="true">Dots</button><button id="dTitles" aria-pressed="false">Titles</button></div>
+      <div class="sum" id="sum"></div>
+      <div class="dow"><div>S</div><div>M</div><div>T</div><div>W</div><div>T</div><div>F</div><div>S</div></div>
+      <div class="grid" id="grid"></div>
+      <div class="leg"><span><i class="dot done"></i>Completed</span><span><i class="dot up"></i>Upcoming</span><span><i class="dot late"></i>Overdue</span><span id="legMine" hidden><i class="dot" style="background:light-dark(#6a3fb5,#c7a6ff)"></i>Personal</span></div>
+      <div id="dlist"></div>
+    </section>
+
+<style>
+.bars{display:flex;align-items:flex-end;gap:6px;height:130px;margin:14px 0 6px}
+.bar{flex:1;height:100%;border:0;background:transparent;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding:0}
+.bar i{display:block;width:100%;border-radius:7px 7px 0 0;background:light-dark(#c9d7f2,#2c3c5c)}
+.bar.sel i{background:var(--brand)}
+.bar small{font-size:11px;color:var(--mut)}.bar.sel small{color:var(--ink);font-weight:800}
+.bar em{font-style:normal;font-size:11px;color:var(--mut)}
+</style>
+    <section class="view" id="v-week">
+      <div class="mh"><button class="nav" id="pw" aria-label="Previous week">‹</button><h2 id="wt"></h2><button class="nav" id="nw" aria-label="Next week">›</button></div>
+      <div class="bars" id="bars"></div>
+      <div id="wlist"></div>
+    </section>
+
+    <section class="view" id="v-list"><div id="llist"></div></section>
+<style>
+.card{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--app);padding:0;margin-top:14px;box-shadow:0 2px 8px rgba(10,20,40,.06)}
+.ban{height:86px}
+.card .cb{padding:12px 14px}
+.card .cb b{display:block;font-size:17px}
+.card .cb span{font-size:13px;color:var(--mut)}
+.card .cnt{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.nt{display:flex;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:transparent;padding:14px 2px}
+.nt i{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:15px}
+.nt .tx{flex:1}.nt .tx b{display:block;font-size:14px}.nt .tx span{font-size:12px;color:var(--mut)}
+.nt.new{background:var(--upS);border-radius:10px;padding-inline:10px}
+.badge{position:absolute;top:-4px;right:-10px;background:var(--late);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px}
+.ic{position:relative;display:inline-block}
+</style>
+    <section class="view" id="v-courses"><div id="clist"></div></section>
+    <section class="view" id="v-notif"><div id="nlist"></div></section>
+  </main>
+
+<style>
+.tabs{display:flex;border-top:1px solid var(--line);padding:6px 0 max(12px,env(safe-area-inset-bottom));background:var(--app)}
+.tabs button{flex:1;border:0;background:transparent;font-size:11px;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:44px}
+.tabs button.on{color:var(--brand);font-weight:700}
+.toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);background:var(--ink);color:var(--app);font-size:13px;padding:9px 14px;border-radius:20px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;z-index:20}
+.toast.show{opacity:1}
+.ov{position:absolute;inset:0;background:rgba(8,12,20,.42);display:none;align-items:flex-end;z-index:30}
+.ov.on{display:flex}
+.ov.center{align-items:center;justify-content:center;padding:16px}
+.sheet{background:var(--app);width:100%;border-radius:20px 20px 0 0;padding:20px 18px 26px;max-height:92%;overflow-y:auto}
+.ov.center .sheet{border-radius:20px}
+.sheet h4{margin:0 0 6px;font-size:18px;line-height:1.25}
+.sheet p{margin:4px 0;color:var(--mut);font-size:14px}
+.sheet .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.btn{flex:1;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--app);font-weight:700;min-height:46px}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:12px 0;font-size:14px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;font-weight:600}
+.opts{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 4px}
+.opt{flex:1;min-width:48px;border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:10px 4px;font-weight:700;min-height:44px}
+.opt[aria-pressed=true]{background:var(--ink);color:var(--app);border-color:var(--ink)}
+.lbl{font-size:13px;font-weight:700;margin-top:14px}
+.hint{font-size:12px;color:var(--mut)}
+input.txt,select.txt,textarea{width:100%;font:16px/1.4 inherit;font-family:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink)}
+.small{font-size:12px;color:var(--mut);margin-top:12px}
+</style>
+  <nav class="tabs" aria-label="App sections">
+    <button class="on" data-tab="up" aria-current="page"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg></span>Upcoming</button>
+    <button data-tab="courses"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></span>Courses</button>
+    <button data-tab="notif"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg><span class="badge" id="nb"></span></span>Notifications</button>
+  </nav>
+
+<style>
+.fab{position:absolute;right:18px;bottom:84px;width:56px;height:56px;border-radius:50%;border:0;background:var(--brand);color:#fff;font-size:30px;line-height:1;box-shadow:0 6px 18px rgba(20,60,140,.35);z-index:15}
+.push{position:absolute;left:10px;right:10px;top:10px;z-index:40;background:light-dark(rgba(255,255,255,.97),rgba(40,46,56,.97));border:1px solid var(--line);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;gap:10px;align-items:flex-start;transform:translateY(-140%);transition:transform .35s;width:auto;text-align:left}
+.push.show{transform:none}
+.push .ap{width:34px;height:34px;border-radius:9px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+.push .px{flex:1}.push .px small{display:flex;justify-content:space-between;color:var(--mut);font-size:11px;font-weight:700}.push .px b{display:block;font-size:14px;margin-top:2px}.push .px span{font-size:13px;color:var(--mut)}
+.mem{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}
+.av{width:48px;height:48px;border-radius:50%;border:3px solid transparent;font-weight:800;color:#fff;display:grid;place-items:center;padding:0}
+.av[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--app) inset}
+.av.add{background:var(--soft);color:var(--mut);font-size:24px}
+.memn{font-size:12px;color:var(--mut);margin-top:4px}
+select.txt{appearance:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+</style>
+  <button class="fab" id="fab" aria-label="Add a task">+</button>
+  <button class="push" id="push" aria-live="polite"><span class="ap">P</span><span class="px"><small><span>PULSE</span><span>now</span></small><b id="pushT"></b><span id="pushD"></span></span></button>
+
+  <div class="ov" id="addOv"><form class="sheet" id="addF" role="dialog" aria-modal="true" aria-labelledby="aT">
+    <h4 id="aT">New task</h4>
+    <div class="lbl">Task name</div><input class="txt" id="aName" required placeholder="e.g. Meet group to split slides">
+    <div class="two"><div><div class="lbl">Date</div><input class="txt" type="date" id="aDate" required></div><div><div class="lbl">Time</div><input class="txt" type="time" id="aTime" value="18:00"></div></div>
+    <div class="lbl">Course</div><select class="txt" id="aCourse"></select>
+    <div class="opts" style="margin-top:10px"><button type="button" class="opt" id="aImp" aria-pressed="false">Mark as important</button></div>
+    <div class="lbl">Share with group</div><div class="mem" id="aMem"></div>
+    <div class="lbl">Description</div><textarea id="aDesc" rows="2" placeholder="Optional"></textarea>
+    <div class="row"><button type="button" class="btn" id="aCancel">Cancel</button><button class="btn pri" type="submit">Create</button></div>
+  </form></div>
+
+  <div class="ov" id="shOv"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
+    <h4 id="shT">Share with group</h4><p id="shS"></p>
+    <div class="mem" id="shMem"></div>
+    <div class="lbl">Message (optional)</div><input class="txt" id="shMsg" placeholder="e.g. Can each of us finish our part by Wed?">
+    <div class="row"><button class="btn" id="shCancel">Cancel</button><button class="btn pri" id="shGo">Share</button></div>
+  </div></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="ov" id="itemOv"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="iT">
+    <h4 id="iT"></h4><p id="iC"></p>
+    <dl class="kv"><dt>Due</dt><dd id="iD"></dd><dt>Status</dt><dd id="iS"></dd><dt>Type</dt><dd id="iY"></dd><dt>Shared</dt><dd id="iSh"></dd></dl><p id="iN" style="margin-top:-4px"></p>
+    <div class="row"><button class="btn" id="iGo">Go to activity</button><button class="btn pri" id="iTog"></button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="iShare">Share with group</button><button class="btn" id="iClose">Close</button></div>
+  </div></div>
+
+  <div class="ov center" id="startOv"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sT">
+    <h4 id="sT">Pulse Month View, concept prototype</h4>
+    <p>DPM4000 design sprint, Group 2. A student concept for testing, not affiliated with or endorsed by D2L or the college. Sample data only.</p>
+    <div class="lbl">Tester ID</div><input class="txt" id="pid" placeholder="e.g. P1" autocomplete="off">
+    <p class="hint">Use an ID, not a name.</p>
+    <div class="row"><button class="btn" id="explore">Just explore</button><button class="btn pri" id="startTest">Start test (6 tasks)</button></div>
+    <p class="small">Facilitator: hand the phone over after pressing Start. Each task is timed and taps are counted. Results stay on this device until you copy them.</p>
+  </div></div>
+
+  <div class="ov center" id="rateOv"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rT">
+    <h4 id="rT"></h4><p id="rA"></p>
+    <div class="lbl">Outcome (facilitator)</div>
+    <div class="opts" id="rOut"><button class="opt" data-o="Success">Success</button><button class="opt" data-o="Partial">Partial</button><button class="opt" data-o="Failed">Failed</button></div>
+    <div class="lbl">How easy was that? (tester)</div>
+    <div class="opts" id="rEase"><button class="opt" data-e="1">1</button><button class="opt" data-e="2">2</button><button class="opt" data-e="3">3</button><button class="opt" data-e="4">4</button><button class="opt" data-e="5">5</button></div>
+    <p class="hint">1 = very hard, 5 = very easy</p>
+    <div class="row"><button class="btn pri" id="rNext">Next</button></div>
+  </div></div>
+
+  <div class="ov center" id="endOv"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="eT">
+    <h4 id="eT">Thanks, that's all the tasks</h4>
+    <p>Facilitator, ask these aloud and type short notes:</p>
+    <ol style="margin:6px 0 0 18px;padding:0;font-size:14px;line-height:1.5">
+      <li>Compared with today's Pulse, does the month view change how you'd plan? Why?</li>
+      <li>How did the red Overdue items make you feel?</li>
+      <li>Would you tick items complete yourself? When?</li>
+      <li>Would you share tasks with your group from Pulse, or keep using group chat?</li>
+      <li>One thing you'd change?</li>
+    </ol>
+    <div class="lbl">Notes</div><textarea id="notes" rows="4" placeholder="Quotes and observations"></textarea>
+    <div class="row"><button class="btn pri" id="saveEnd">Save and show results</button></div>
+  </div></div>
+
+  <div class="ov center" id="resOv"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="xT">
+    <h4 id="xT">Test results on this device</h4>
+    <div id="resBody"></div>
+    <textarea id="resTxt" rows="6" readonly style="margin-top:10px;font-size:12px"></textarea>
+    <div class="row"><button class="btn pri" id="copyRes">Copy all results</button><button class="btn" id="newSess">New session</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn" id="closeRes">Close</button><button class="btn" id="clearRes">Clear results</button></div>
+  </div></div>
+</div>
+
+<style>
+.panel{width:340px;background:var(--app);border:1px solid var(--line);border-radius:20px;padding:20px;position:sticky;top:24px;font-size:14px}
+.panel h2{font-size:18px;margin:0 0 6px}
+.panel ol{padding-left:18px;margin:8px 0}.panel li{margin-bottom:8px}
+.panel li.cur{font-weight:700}.panel li.fin{color:var(--mut)}
+.panel .row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.panel .exp{background:var(--hi);border-radius:10px;padding:10px;margin-top:10px;font-size:13px}
+</style>
+<aside class="panel" aria-label="Facilitator panel">
+  <h2>Facilitator panel</h2>
+  <p class="hint">On desktop only. Testers on a phone see one task at a time at the top of the screen.</p>
+  <ol id="pTasks"></ol>
+  <div class="exp" id="pExp">Press Start test on the phone screen to begin.</div>
+  <div class="row"><button class="btn" id="pRes">Results</button><button class="btn" id="pNew">New session</button></div>
+</aside>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const T0=new Date();const TODAY=new Date(T0.getFullYear(),T0.getMonth(),T0.getDate());
+function sow(d){const x=new Date(d);x.setDate(x.getDate()-x.getDay());return x}
+const off=n=>new Date(TODAY.getFullYear(),TODAY.getMonth(),TODAY.getDate()+n);
+const nxt=d=>new Date(TODAY.getFullYear(),TODAY.getMonth()+1,d);
+const CW=sow(new Date(TODAY.getFullYear(),TODAY.getMonth()+1,12));const cw=n=>new Date(CW.getFullYear(),CW.getMonth(),CW.getDate()+n);
+const C={DPM:"DPM 4000",COMP:"COMP 4017",B55:"BUS 4055",B84:"BUS 4084"};
+const CN={DPM:"Product Management",COMP:"Digital Transformation",B55:"Business Analytics",B84:"Operations"};
+const MN=["January","February","March","April","May","June","July","August","September","October","November","December"];
+const DN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const fmt=d=>`${DN[d.getDay()]}, ${MN[d.getMonth()].slice(0,3)} ${d.getDate()}`;
+const same=(a,b)=>a.getFullYear()==b.getFullYear()&&a.getMonth()==b.getMonth()&&a.getDate()==b.getDate();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const SEED=[
+ [off(-9),"Week 11 reading","B55","Reading","11:59 PM",1],[off(-8),"Quiz 5","COMP","Quiz","9:00 AM",1],
+ [off(-7),"Discussion: Personas","DPM","Discussion","11:59 PM",1],[off(-6),"Lab 5 submission","B84","Assignment","5:00 PM",1],
+ [off(-5),"Reflection post","DPM","Discussion","11:59 PM",0],[off(-4),"Peer review form","DPM","Survey","11:59 PM",1],
+ [off(-3),"Case reading","B55","Reading","11:59 PM",1],[off(-2),"Lab 6 submission","B84","Assignment","5:00 PM",0],
+ [off(-1),"Weekly check-in survey","COMP","Survey","11:59 PM",0],[off(-1),"Quiz 6","COMP","Quiz","9:00 AM",1],
+ [off(0),"Discussion reply","DPM","Discussion","11:59 PM",0],[off(1),"Quiz 7","COMP","Quiz","9:00 AM",0],
+ [off(2),"Assignment 3: Design Sprint","DPM","Assignment","11:59 PM",0],[off(2),"Case study memo","B55","Assignment","5:00 PM",0],
+ [off(3),"Chapter 9 reading","B84","Reading","11:59 PM",0],[off(5),"Group project report","COMP","Assignment","11:59 PM",0],
+ [off(5),"Group presentation slides","COMP","Assignment","9:00 AM",0],[off(6),"Final quiz","B84","Quiz","2:00 PM",0],
+ [off(8),"Peer evaluation","COMP","Survey","11:59 PM",0],[off(12),"Reflection journal","B55","Assignment","11:59 PM",0],
+ [nxt(3),"Course intro reading","B55","Reading","11:59 PM",0],[cw(1),"Project proposal","B55","Assignment","11:59 PM",0],
+ [cw(2),"Quiz 1","COMP","Quiz","9:00 AM",0],[cw(2),"Intro discussion","DPM","Discussion","11:59 PM",0],
+ [cw(3),"Lab 1 submission","B84","Assignment","5:00 PM",0],[cw(4),"Team charter","COMP","Assignment","11:59 PM",0],
+ [cw(5),"Reading quiz","DPM","Quiz","2:00 PM",0],[nxt(21),"Lab 2 submission","B84","Assignment","5:00 PM",0],
+ [nxt(25),"Quiz 2","COMP","Quiz","9:00 AM",0],[nxt(27),"Chapter 2 reading","B55","Reading","11:59 PM",0]];
+let acts=[];
+function seed(){acts=SEED.map((r,i)=>({id:i+1,date:r[0],title:r[1],c:r[2],type:r[3],time:r[4],done:!!r[5],shared:[],imp:false,note:""}))}
+seed();
+const MEM=[["Alex","#d9822b"],["Priya","#c2418a"],["Sam","#2f8fbf"]];
+const st=a=>a.done?"done":(a.date<TODAY?"late":"up");
+const LB={done:"Completed",up:"Upcoming",late:"Overdue"};const CC=k=>C[k]||"Personal";
+
+let view="month",ym={y:TODAY.getFullYear(),m:TODAY.getMonth()},sel=new Date(TODAY),sf=null,cf=null,wk=sow(TODAY);
+const vis=a=>!cf||a.c===cf;
+
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),1700)}
+
+/* ---------- test mode ---------- */
+const nmw=CW,nmwE=cw(6);
+const TASKS=[
+ {id:"T1",q:"How many tasks are overdue right now? Open one of them.",exp:()=>`Answer: ${acts.filter(a=>st(a)=="late"&&a.date.getMonth()==TODAY.getMonth()).length} overdue this month. Auto-success when an overdue item is opened.`},
+ {id:"T2",q:"Look at next month. Which week has the most due? Say the dates out loud.",exp:()=>`Answer: ${MN[nmw.getMonth()].slice(0,3)} ${nmw.getDate()} to ${MN[nmwE.getMonth()].slice(0,3)} ${nmwE.getDate()} (6 items, Mon to Fri). Mark the outcome yourself.`},
+ {id:"T3",q:"Show only the tasks for COMP 4017.",exp:()=>"Auto-success when the COMP 4017 course filter is on."},
+ {id:"T4",q:"When is the Group project report due, and at what time? Then mark it complete.",exp:()=>`Answer: ${fmt(off(5))}, 11:59 PM. Same day as Group presentation slides at 9:00 AM. Auto-success when marked complete.`},
+ {id:"T5",q:"You liked the old weekly bar graph. Find it.",exp:()=>"Auto-success when the Week tab opens."},
+ {id:"T6",q:"A reminder is about to pop up. Use it to share the Group project report with your teammates.",exp:()=>"Banner appears after 2 s. Auto-success when the report is shared with at least one teammate.",go:()=>setTimeout(()=>{const a=acts.find(x=>x.title==="Group project report");push(a,"Due in 5 days: Group project report",`${C[a.c]} · ${fmt(a.date)}, ${a.time}. Share it with your group?`)},2000)}];
+let T=null; // {pid,i,start,taps,auto,res:[]}
+function load(){try{return JSON.parse(localStorage.getItem("pmv_sessions")||"[]")}catch(e){return []}}
+function store(v){try{localStorage.setItem("pmv_sessions",JSON.stringify(v))}catch(e){}}
+let rateSel={o:null,e:null};
+
+function showTask(){
+  const k=TASKS[T.i];T.start=Date.now();T.taps=0;T.auto=false;
+  $("tbar").classList.add("on");$("tbarText").innerHTML=`<b>Task ${T.i+1} of ${TASKS.length}.</b> ${esc(k.q)}`;
+  panel();if(k.go)k.go();
+}
+function autoHit(id){if(T&&TASKS[T.i].id===id&&!T.auto){T.auto=true;setTimeout(()=>endTask("Success"),650)}}
+function endTask(pre){
+  if(!T||$("rateOv").classList.contains("on"))return;const k=TASKS[T.i];T.secs=Math.round((Date.now()-T.start)/1000);
+  $("itemOv").classList.remove("on");rateSel={o:pre,e:null};$("rT").textContent=`Task ${T.i+1}: ${pre==="Skipped"?"skipped":"finished"}`;
+  $("rA").textContent=k.exp();marks();$("rateOv").classList.add("on");
+}
+function marks(){document.querySelectorAll("#rOut .opt").forEach(b=>b.setAttribute("aria-pressed",b.dataset.o===rateSel.o));
+  document.querySelectorAll("#rEase .opt").forEach(b=>b.setAttribute("aria-pressed",b.dataset.e===rateSel.e))}
+$("rOut").onclick=e=>{const b=e.target.closest(".opt");if(b){rateSel.o=b.dataset.o;marks()}};
+$("rEase").onclick=e=>{const b=e.target.closest(".opt");if(b){rateSel.e=b.dataset.e;marks()}};
+$("rNext").onclick=()=>{
+  const k=TASKS[T.i];T.res.push({task:k.id,outcome:rateSel.o||"Not marked",secs:T.secs,taps:T.taps,ease:rateSel.e||"-",auto:T.auto});
+  $("rateOv").classList.remove("on");T.i++;
+  if(T.i<TASKS.length){showTask()}else{$("tbar").classList.remove("on");$("notes").value="";$("endOv").classList.add("on");panel()}
+};
+$("tbDone").onclick=()=>endTask(null);
+$("tbSkip").onclick=()=>endTask("Skipped");
+$("saveEnd").onclick=()=>{const s=load();s.push({pid:T.pid,date:new Date().toLocaleString(),res:T.res,notes:$("notes").value.trim()});store(s);T=null;$("endOv").classList.remove("on");results()};
+$("phone").addEventListener("click",e=>{if(T&&!e.target.closest(".tbar,#rateOv,#endOv,#resOv,#startOv"))T.taps++},true);
+
+function startSession(){
+  const pid=$("pid").value.trim()||("P"+(load().length+1));
+  seed();seen=false;tab="up";setTab("up");view="month";ym={y:TODAY.getFullYear(),m:TODAY.getMonth()};sel=new Date(TODAY);sf=null;cf=null;wk=sow(TODAY);setView("month");
+  T={pid,i:0,res:[]};$("startOv").classList.remove("on");showTask();
+}
+$("startTest").onclick=startSession;
+$("explore").onclick=()=>{$("startOv").classList.remove("on");panel();demoPush()};
+function openStart(){$("pid").value="";["resOv","endOv","rateOv"].forEach(i=>$(i).classList.remove("on"));$("tbar").classList.remove("on");T=null;$("startOv").classList.add("on");panel()}
+$("newSess").onclick=openStart;$("pNew").onclick=openStart;
+
+function asText(s){return s.map(x=>`Tester ${x.pid} (${x.date})\n`+x.res.map(r=>`  ${r.task}: ${r.outcome}, ${r.secs}s, ${r.taps} taps, ease ${r.ease}${r.auto?" (auto)":""}`).join("\n")+(x.notes?`\n  Notes: ${x.notes}`:"")).join("\n\n")}
+function results(){
+  const s=load();
+  if(!s.length){$("resBody").innerHTML='<p>No saved sessions yet.</p>'}else{
+    const rows=TASKS.map(k=>{const r=s.map(x=>x.res.find(y=>y.task===k.id)).filter(Boolean);const ok=r.filter(y=>y.outcome==="Success").length;
+      const t=r.length?Math.round(r.reduce((a,y)=>a+y.secs,0)/r.length):0;const ez=r.filter(y=>y.ease!=="-");const e=ez.length?(ez.reduce((a,y)=>a+ +y.ease,0)/ez.length).toFixed(1):"-";
+      return `<tr><td>${k.id}</td><td>${ok}/${r.length}</td><td>${t}s</td><td>${e}</td></tr>`}).join("");
+    $("resBody").innerHTML=`<p>${s.length} session${s.length>1?"s":""} saved. Averages per task:</p><table style="width:100%;border-collapse:collapse;font-size:13px;margin-top:6px"><thead><tr style="text-align:left;color:var(--mut)"><th>Task</th><th>Success</th><th>Avg time</th><th>Avg ease</th></tr></thead><tbody>${rows}</tbody></table>`}
+  $("resTxt").value=asText(s);$("resOv").classList.add("on");
+}
+$("pRes").onclick=results;$("closeRes").onclick=()=>$("resOv").classList.remove("on");
+$("copyRes").onclick=async()=>{const t=$("resTxt");try{await navigator.clipboard.writeText(t.value);toast("Copied")}catch(e){t.focus();t.select();toast("Selected. Copy it manually")}};
+$("clearRes").onclick=()=>{if($("clearRes").dataset.sure){store([]);delete $("clearRes").dataset.sure;$("clearRes").textContent="Clear results";results()}else{$("clearRes").dataset.sure=1;$("clearRes").textContent="Tap again to clear"}};
+function panel(){
+  $("pTasks").innerHTML=TASKS.map((k,i)=>`<li class="${T&&i===T.i?"cur":T&&i<T.i?"fin":""}">${esc(k.q)}</li>`).join("");
+  $("pExp").textContent=T&&T.i<TASKS.length?`${TASKS[T.i].id} expected: ${TASKS[T.i].exp()}`:"Press Start test on the phone screen to begin.";
+}
+
+/* ---------- app ---------- */
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>setView(b.dataset.v));
+function setView(v){view=v;if(tab!=="up"){tab="up";setTab("up")}document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-selected",x.dataset.v===v));
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id==="v-"+v));if(v==="week")autoHit("T5");$("main").scrollTop=0;render()}
+let tab="up",seen=false,dens="dots";
+$("dDots").onclick=()=>{dens="dots";render()};$("dTitles").onclick=()=>{dens="titles";render()};
+const BAN={DPM:"linear-gradient(135deg,#2f6f8f,#8fc3d6)",COMP:"linear-gradient(135deg,#4b5d2a,#a9c46c)",B55:"linear-gradient(135deg,#7a4b2a,#d9a066)",B84:"linear-gradient(135deg,#3b3f7a,#9097d6)"};
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function setTab(t){tab=t;document.querySelectorAll(".tabs button").forEach(x=>{const on=x.dataset.tab===t;x.classList.toggle("on",on);on?x.setAttribute("aria-current","page"):x.removeAttribute("aria-current")});
+  $("title").textContent=t==="up"?"Upcoming":t==="courses"?"Courses":"Notifications";$("upCtl").style.display=t==="up"?"":"none";$("fab").style.display=t==="up"?"":"none";
+  if(t==="notif")seen=true;
+  document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",t==="up"?x.id==="v-"+view:x.id==="v-"+t));$("main").scrollTop=0;render()}
+function courses(){
+  $("clist").innerHTML=Object.keys(C).map(k=>{const L=acts.filter(a=>a.c===k);const n={up:0,late:0};L.forEach(a=>{const x=st(a);if(x!=="done")n[x]++});
+    return `<button class="card" data-c="${k}"><div class="ban" style="background:${BAN[k]}"></div><div class="cb"><b>${C[k]}</b><span>${CN[k]} · Fall 2026</span>
+    <div class="cnt"><span class="tag up">${n.up} UPCOMING</span>${n.late?`<span class="tag late">${n.late} OVERDUE</span>`:""}</div></div></button>`}).join("");
+  $("clist").querySelectorAll(".card").forEach(b=>b.onclick=()=>{cf=b.dataset.c;if(cf==="COMP")autoHit("T3");toast(`Showing ${C[cf]} only`);setTab("up")})}
+function notes(){const L=[];
+  acts.filter(a=>st(a)==="late").forEach(a=>L.push({a,k:"late",t:`Overdue: ${a.title}`,d:`${CC(a.c)} · was due ${fmt(a.date)}, ${a.time}`,when:a.date}));
+  acts.filter(a=>!a.done&&a.date>=TODAY&&(a.date-TODAY)/864e5<=2).forEach(a=>L.push({a,k:"up",t:`Due ${same(a.date,TODAY)?"today":(a.date-TODAY)/864e5<1.5?"tomorrow":"in 2 days"}: ${a.title}`,d:`${CC(a.c)} · ${fmt(a.date)}, ${a.time}`,when:new Date(TODAY.getTime()-1)}));
+  acts.filter(a=>a.done&&a.date<TODAY&&(TODAY-a.date)/864e5<=4).forEach(a=>L.push({a,k:"done",t:`Feedback available: ${a.title}`,d:`${CC(a.c)} · submitted ${fmt(a.date)}`,when:a.date}));
+  return L.sort((x,y)=>y.when-x.when)}
+function notif(){const L=notes();const ic={late:"!",up:"⏰",done:"✓"};
+  $("nlist").innerHTML=L.length?L.map((n,i)=>`<button class="nt" data-id="${n.a.id}"><i style="background:var(--${n.k}S);color:var(--${n.k})">${ic[n.k]}</i><div class="tx"><b>${esc(n.t)}</b><span>${esc(n.d)}</span></div></button>`).join(""):`<div class="empty" style="margin-top:14px">No notifications.</div>`;
+  $("nlist").querySelectorAll(".nt").forEach(b=>b.onclick=()=>openItem(+b.dataset.id))}
+function badge(){const n=seen?0:notes().filter(x=>x.k!=="done").length;$("nb").textContent=n||"";$("nb").style.display=n?"":"none"}
+$("pm").onclick=()=>{ym.m--;if(ym.m<0){ym.m=11;ym.y--}sf=null;render()};
+$("nm").onclick=()=>{ym.m++;if(ym.m>11){ym.m=0;ym.y++}sf=null;render()};
+$("pw").onclick=()=>{wk.setDate(wk.getDate()-7);sel=new Date(wk);render()};
+$("nw").onclick=()=>{wk.setDate(wk.getDate()+7);sel=new Date(wk);render()};
+
+function chips(){$("chips").innerHTML=[["","All courses"],...Object.keys(C).map(k=>[k,C[k]])].map(([k,l])=>`<button class="chip" aria-pressed="${(cf||"")===k}" data-c="${k}">${l}</button>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{cf=b.dataset.c||null;if(cf==="COMP")autoHit("T3");render()})}
+
+function row(a){const s=st(a);return `<div class="item ${s}">
+  <button class="chk" role="checkbox" aria-checked="${a.done}" aria-label="Mark ${esc(a.title)} ${a.done?"not complete":"complete"}" data-id="${a.id}">${a.done?"✓":""}</button>
+  <button class="meta" data-open="${a.id}"><div class="t">${esc(a.title)}</div><div class="s">${CC(a.c)} · Due ${a.time}${a.imp?'<span class="mini" style="color:var(--late)">Important</span>':""}${a.shared.length?`<span class="mini">Shared · ${a.shared.length}</span>`:""}</div></button>
+  <span class="tag ${s}">${LB[s].toUpperCase()}</span></div>`}
+function bind(r){r.querySelectorAll(".chk").forEach(b=>b.onclick=()=>tog(+b.dataset.id));r.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openItem(+b.dataset.open))}
+function tog(i){const a=acts.find(x=>x.id==i);a.done=!a.done;toast(a.done?"Marked complete":"Marked not complete");if(a.done&&a.title==="Group project report")autoHit("T4");render()}
+
+let cur=null;
+function openItem(i){const a=acts.find(x=>x.id==i);cur=i;const s=st(a);
+  $("iT").textContent=a.title;$("iC").textContent=`${C[a.c]} · ${CN[a.c]}`;$("iD").textContent=`${fmt(a.date)}, ${a.time}`;
+  $("iS").textContent=LB[s];$("iS").style.color=`var(--${s})`;$("iY").textContent=a.type;$("iSh").textContent=a.shared.length?a.shared.join(", "):"Not shared";$("iN").textContent=a.note;$("iC").textContent=a.c==="ME"?"Personal task":`${C[a.c]} · ${CN[a.c]}`;$("iTog").textContent=a.done?"Mark not complete":"Mark complete";
+  $("itemOv").classList.add("on");if(s==="late")autoHit("T1")}
+const closeItem=()=>$("itemOv").classList.remove("on");
+$("iClose").onclick=closeItem;$("itemOv").onclick=e=>{if(e.target.id==="itemOv")closeItem()};
+$("iGo").onclick=()=>toast("In the real app this opens the activity");
+$("iTog").onclick=()=>{closeItem();tog(cur)};
+
+function month(){
+  $("mt").textContent=`${MN[ym.m]} ${ym.y}`;
+  const inM=acts.filter(a=>a.date.getFullYear()==ym.y&&a.date.getMonth()==ym.m&&vis(a));
+  const n={done:0,up:0,late:0};inM.forEach(a=>n[st(a)]++);
+  $("sum").innerHTML=[["done","Completed"],["up","Upcoming"],["late","Overdue"]].map(([k,l])=>`<button class="pill ${k}" aria-pressed="${sf===k}" data-f="${k}"><b>${n[k]}</b>${l}</button>`).join("");
+  $("sum").querySelectorAll(".pill").forEach(p=>p.onclick=()=>{sf=sf===p.dataset.f?null:p.dataset.f;render()});
+  const f=new Date(ym.y,ym.m,1),s0=new Date(f);s0.setDate(1-f.getDay());let h="";
+  for(let i=0;i<42;i++){const d=new Date(s0);d.setDate(s0.getDate()+i);if(i>=35&&d.getMonth()!==ym.m)break;
+    const L=acts.filter(a=>same(a.date,d)&&vis(a)&&(!sf||st(a)===sf));
+    const dots=dens==="titles"?L.slice(0,2).map(a=>`<span class="ev ${a.c==="ME"?"mine":st(a)}">${esc(a.title)}</span>`).join("")+(L.length>2?`<span class="more" style="text-align:center">+${L.length-2}</span>`:""):L.slice(0,3).map(a=>`<i class="dot ${st(a)}"></i>`).join("")+(L.length>3?`<span class="more">+${L.length-3}</span>`:"");
+    const c=["cell",d.getMonth()!==ym.m?"oth":"",same(d,TODAY)?"today":"",same(d,sel)?"sel":""].join(" ");
+    h+=`<button class="${c}" data-y="${d.getFullYear()}" data-m="${d.getMonth()}" data-d="${d.getDate()}" aria-label="${fmt(d)}, ${L.length} items"><span class="n">${d.getDate()}</span>${dens==="titles"?dots:`<span class="dots">${dots}</span>`}</button>`}
+  $("grid").innerHTML=h;$("grid").classList.toggle("tl",dens==="titles");$("dDots").setAttribute("aria-pressed",dens==="dots");$("dTitles").setAttribute("aria-pressed",dens==="titles");$("legMine").hidden=!acts.some(a=>a.c==="ME");
+  $("grid").querySelectorAll(".cell").forEach(c=>c.onclick=()=>{sel=new Date(+c.dataset.y,+c.dataset.m,+c.dataset.d);if(sel.getMonth()!==ym.m)ym={y:sel.getFullYear(),m:sel.getMonth()};sf=null;render()});
+  let o;
+  if(sf){const L=inM.filter(a=>st(a)===sf).sort((a,b)=>a.date-b.date);
+    o=`<h3 class="dl">${LB[sf]} in ${MN[ym.m]} (${L.length})</h3>`+(L.length?L.map(a=>`<div class="dhead">${fmt(a.date)}</div>`+row(a)).join(""):`<div class="empty">Nothing here.</div>`)}
+  else{const L=acts.filter(a=>same(a.date,sel)&&vis(a));o=`<h3 class="dl">${same(sel,TODAY)?"Today · ":""}${fmt(sel)}</h3>`+(L.length?L.map(row).join(""):`<div class="empty">Nothing due this day.</div>`)}
+  $("dlist").innerHTML=o;bind($("dlist"));
+}
+function week(){
+  const e=new Date(wk);e.setDate(e.getDate()+6);$("wt").textContent=`${MN[wk.getMonth()].slice(0,3)} ${wk.getDate()} – ${MN[e.getMonth()].slice(0,3)} ${e.getDate()}`;
+  let h="";for(let i=0;i<7;i++){const d=new Date(wk);d.setDate(d.getDate()+i);const n=acts.filter(a=>same(a.date,d)&&vis(a)).length;
+    h+=`<button class="bar ${same(d,sel)?"sel":""}" data-y="${d.getFullYear()}" data-m="${d.getMonth()}" data-d="${d.getDate()}" aria-label="${fmt(d)}, ${n} items"><em>${n||""}</em><i style="height:${6+n*26}px"></i><small>${DN[d.getDay()].slice(0,2)} ${d.getDate()}</small></button>`}
+  $("bars").innerHTML=h;$("bars").querySelectorAll(".bar").forEach(b=>b.onclick=()=>{sel=new Date(+b.dataset.y,+b.dataset.m,+b.dataset.d);render()});
+  const L=acts.filter(a=>same(a.date,sel)&&vis(a));$("wlist").innerHTML=`<h3 class="dl">${fmt(sel)}</h3>`+(L.length?L.map(row).join(""):`<div class="empty">Nothing due this day.</div>`);bind($("wlist"));
+}
+function list(){
+  const L=acts.filter(a=>vis(a)&&(a.date>=TODAY||!a.done)).sort((a,b)=>a.date-b.date);let h="",last="";
+  L.forEach(a=>{const k=fmt(a.date);if(k!==last){h+=`<h3 class="dl">${same(a.date,TODAY)?"Today · ":""}${k}</h3>`;last=k}h+=row(a)});
+  $("llist").innerHTML=h||`<div class="empty" style="margin-top:14px">Nothing to show.</div>`;bind($("llist"));
+}
+/* push banner */
+function push(a,t,d){$("pushT").textContent=t;$("pushD").textContent=d;const p=$("push");p.style.top=($("tbar").classList.contains("on")?$("tbar").offsetHeight+8:10)+"px";p.dataset.id=a.id;p.classList.add("show");clearTimeout(p._h);p._h=setTimeout(()=>p.classList.remove("show"),9000)}
+$("push").onclick=()=>{$("push").classList.remove("show");openItem(+$("push").dataset.id)};
+function demoPush(){setTimeout(()=>{const a=acts.find(x=>x.title==="Quiz 7");if(a&&!T)push(a,"Due tomorrow: Quiz 7",`${C[a.c]} · ${a.time}`)},5000)}
+/* members picker */
+function members(el,picked){el.innerHTML=MEM.map(([n,c])=>`<div style="text-align:center"><button type="button" class="av" style="background:${c}" aria-pressed="${picked.includes(n)}" data-n="${n}" aria-label="${n}">${n[0]}</button><div class="memn">${n}</div></div>`).join("")+`<div style="text-align:center"><button type="button" class="av add" aria-label="Add member">+</button><div class="memn">Add</div></div>`;
+  el.querySelectorAll(".av[data-n]").forEach(b=>b.onclick=()=>{const n=b.dataset.n,i=picked.indexOf(n);i<0?picked.push(n):picked.splice(i,1);b.setAttribute("aria-pressed",i<0)});
+  el.querySelector(".av.add").onclick=()=>toast("Members come from your course group")}
+/* share */
+let shPick=[];
+$("iShare").onclick=()=>{const a=acts.find(x=>x.id==cur);closeItem();shPick=[...a.shared];$("shS").textContent=`${a.title} · ${CC(a.c)} · due ${fmt(a.date)}`;$("shMsg").value="";members($("shMem"),shPick);$("shOv").classList.add("on")};
+$("shCancel").onclick=()=>$("shOv").classList.remove("on");
+$("shOv").onclick=e=>{if(e.target.id==="shOv")$("shOv").classList.remove("on")};
+$("shGo").onclick=()=>{if(!shPick.length){toast("Pick at least one teammate");return}const a=acts.find(x=>x.id==cur);a.shared=[...shPick];if($("shMsg").value.trim())a.note=`Message: ${$("shMsg").value.trim()}`;$("shOv").classList.remove("on");toast(`Shared with ${a.shared.join(", ")}`);if(a.title==="Group project report")autoHit("T6");render()};
+/* add task */
+let aPick=[],aImp=false;const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+$("aCourse").innerHTML=`<option value="ME">Personal</option>`+Object.keys(C).map(k=>`<option value="${k}">${C[k]}</option>`).join("");
+$("fab").onclick=()=>{$("addF").reset();aPick=[];aImp=false;$("aImp").setAttribute("aria-pressed","false");$("aDate").value=ymd(sel);$("aTime").value="18:00";members($("aMem"),aPick);$("addOv").classList.add("on");setTimeout(()=>$("aName").focus(),50)};
+$("aImp").onclick=()=>{aImp=!aImp;$("aImp").setAttribute("aria-pressed",aImp)};
+$("aCancel").onclick=()=>$("addOv").classList.remove("on");
+$("addOv").onclick=e=>{if(e.target.id==="addOv")$("addOv").classList.remove("on")};
+$("addF").onsubmit=e=>{e.preventDefault();const [y,m,d]=$("aDate").value.split("-").map(Number);const [hh,mm]=($("aTime").value||"23:59").split(":").map(Number);
+  const tm=`${(hh%12)||12}:${String(mm).padStart(2,"0")} ${hh<12?"AM":"PM"}`;
+  acts.push({id:acts.length+1000,date:new Date(y,m-1,d),title:$("aName").value.trim(),c:$("aCourse").value,type:"Personal task",time:tm,done:false,shared:[...aPick],imp:aImp,note:$("aDesc").value.trim()});
+  sel=new Date(y,m-1,d);ym={y,m:m-1};sf=null;$("addOv").classList.remove("on");toast(aPick.length?`Created and shared with ${aPick.join(", ")}`:"Task created");render()};
+function render(){badge();if(tab==="courses")return courses();if(tab==="notif")return notif();chips();if(view==="month")month();else if(view==="week")week();else list()}
+
+render();panel();
+if(location.hash==="#explore"){$("startOv").classList.remove("on");demoPush()}else $("startOv").classList.add("on");
+}
+</script>
+</body>
+</html>
